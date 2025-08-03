@@ -1,0 +1,109 @@
+# Unit 5: Text Mining Project - Olivia Martin
+# Using Real-Life Data: Teen Mental Health & Social Media Article
+# R Code 
+
+# Libraries
+library(tidyverse)
+library(tidytext)
+library(tm)
+library(ggplot2)
+library(wordcloud)
+library(syuzhet)
+library(topicmodels)
+library(ldatuning)
+library(scales)
+
+
+# Read the cleaned plain text version
+text_data <- readLines("D:\\Plaintxt_Unit3_OliviaMartin.txt")
+text_df <- data.frame(text = paste(text_data, collapse = " "), stringsAsFactors = FALSE)
+
+# Tokenize and remove stop words
+data("stop_words")
+tidy_words <- text_df %>%
+  unnest_tokens(word, text) %>%
+  anti_join(stop_words, by = "word")
+
+
+
+# Technique 1: Word Frequency Visualization (Bar Chart)
+
+library(tidyverse)
+library(tidytext)
+
+# Suppose text_data is your character vector of text lines
+# Combine lines into one big string if needed:
+full_text <- paste(text_data, collapse = " ")
+
+# Create a data frame for tidytext:
+text_df <- tibble(line = 1, text = full_text)
+
+# Tokenize into words:
+tidy_words <- text_df %>%
+  unnest_tokens(word, text) %>%
+  filter(!word %in% stop_words$word)  # remove common stop words
+
+# Now count and get top 10 words:
+top_words <- tidy_words %>%
+  count(word, sort = TRUE) %>%
+  slice_head(n = 10)  # use slice_head instead of deprecated top_n
+
+print(top_words)
+# Source: https://www.tidytextmining.com/tidytext.html
+
+
+
+# Technique 2: Sentiment Analysis (Line Graph)
+install.packages("syuzhet")
+
+# Combine into one long string for sentiment
+full_text <- paste(text_data, collapse = " ")
+
+# Get sentiment values using NRC Lexicon
+sentiment_vector <- get_sentiment(full_text, method = "syuzhet")
+
+# Break text into sentences and compute rolling sentiment
+sentences <- get_sentences(full_text)
+sentiment_scores <- get_sentiment(sentences, method = "bing")
+
+# Plot sentiment over narrative time
+plot(sentiment_scores, type = "l", col = "#e74c3c",
+     main = "Sentiment Trajectory Throughout Article",
+     xlab = "Sentence Index", ylab = "Sentiment Score")
+
+# Source: https://cran.r-project.org/web/packages/syuzhet/vignettes/syuzhet-vignette.html
+
+
+
+# Technique 3: Topic Modeling using LDA (Faceted Bar Charts)
+
+install.packages("topicmodels")  
+library(topicmodels)
+install.packages("reshape2")
+
+# Create document-term matrix
+word_counts <- tidy_words %>%
+  count(document = 1, word) # single doc assumed
+dtm <- cast_dtm(word_counts, document, word, n)
+
+# Fit LDA model with 3 topics
+lda_model <- LDA(dtm, k = 3, control = list(seed = 42))
+lda_topics <- tidy(lda_model, matrix = "beta")
+
+# Get top terms for each topic
+top_terms <- lda_topics %>%
+  group_by(topic) %>%
+  top_n(7, beta) %>%
+  ungroup() %>%
+  arrange(topic, -beta)
+
+# Plot top terms by topic
+ggplot(top_terms, aes(x = reorder_within(term, beta, topic), y = beta, fill = as.factor(topic))) +
+  geom_col(show.legend = FALSE) +
+  facet_wrap(~ topic, scales = "free") +
+  scale_x_reordered() +
+  coord_flip() +
+  labs(title = "Top Terms by Topic (LDA)",
+       x = "Terms", y = "Importance (Beta)")
+
+# Source: https://www.tidytextmining.com/topicmodeling.html
